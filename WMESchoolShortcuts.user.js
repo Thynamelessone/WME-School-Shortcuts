@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        WME School Shortcuts
 // @namespace   https://github.com/
-// @version     1.1.1
+// @version     1.1.2-beta.1
 // @description Keyboard shortcuts for creating School Area Places and School Zones in WME.
 // @author      Thynamelessone
 // @match       https://www.waze.com/*editor*
@@ -19,8 +19,7 @@
     const SCRIPT_ID = "WME-School-Shortcuts";
     const SCRIPT_NAME = "WME School Shortcuts";
     const updateMessage = [
-        "New Feature: Added support for WME Studio format",
-        "Bug Fixes: Stop convert to school area place showing on other permanent hazards."
+        "Bug fix"
     ].join("<br><br>");
     WazeWrap.Interface.ShowScriptUpdate(SCRIPT_NAME, GM_info.script.version, updateMessage);
 
@@ -881,24 +880,38 @@
         }
     }
 
-    /*
-     * ---------------------------------------------------------
-     * Shortcut registration
-     * ---------------------------------------------------------
-     */
+    async function registerShortcutGroup() {
+        const shortcutsApi = sdk?.Shortcuts;
+        if (!shortcutsApi) return false;
 
-    function registerShortcutGroup() {
-        if (!sdk?.Shortcuts?.addShortcutGroup) {
-            console.error(`[${SCRIPT_NAME}] addShortcutGroup() is unavailable.`);
-            return false;
+        if (typeof shortcutsApi.ensureShortcutGroupExists === "function") {
+            try {
+                await shortcutsApi.ensureShortcutGroupExists({
+                    groupId: SHORTCUT_GROUP_ID,
+                    groupName: SCRIPT_NAME,
+                });
+                return true;
+            } catch (error) {
+                console.warn(`[${SCRIPT_NAME}] ensureShortcutGroupExists() failed.`, error);
+                return false;
+            }
         }
 
-        try {
-            sdk.Shortcuts.addShortcutGroup({ groupId: SHORTCUT_GROUP_ID, groupName: SCRIPT_NAME });
-            return true;
-        } catch (error) {
-            return true;
+        if (typeof shortcutsApi.addShortcutGroup === "function") {
+            try {
+                await shortcutsApi.addShortcutGroup({
+                    groupId: SHORTCUT_GROUP_ID,
+                    groupName: SCRIPT_NAME,
+                });
+                return true;
+            } catch (error) {
+                console.warn(`[${SCRIPT_NAME}] addShortcutGroup() failed.`, error);
+                return false;
+            }
         }
+
+        console.debug(`[${SCRIPT_NAME}] No shortcut group method available.`);
+        return false;
     }
 
     function registerShortcut({ shortcutId, description, shortcutKeys, callback }) {
@@ -1185,7 +1198,7 @@
 
             window.wmeSchoolShortcutsSdk = sdk;
 
-            registerShortcutGroup();
+            await registerShortcutGroup();
             const shortcuts = registerKeyboardShortcuts();
             console.log(`[${SCRIPT_NAME}] Shortcuts registered.`, shortcuts);
 
